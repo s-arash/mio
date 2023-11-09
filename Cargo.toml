@@ -77,6 +77,9 @@ async-usercalls = { git = "https://github.com/fortanix/rust-sgx.git", branch = "
 env_logger = { version = "0.11", default-features = false }
 rand = "0.9"
 
+[build-dependencies]
+rustc_version = "0.2"
+
 [package.metadata.docs.rs]
 all-features = true
 rustdoc-args = ["--cfg", "docsrs", "--generate-link-to-definition"]
