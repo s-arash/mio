@@ -13,6 +13,7 @@
 //! * `tcp` and `udp` modules: see the [`crate::net`] module.
 //! * `Waker`: see [`crate::Waker`].
 
+#[cfg(not(target_env = "sgx"))]
 cfg_os_poll! {
     macro_rules! debug_detail {
         (
@@ -71,6 +72,12 @@ cfg_os_poll! {
 cfg_os_poll! {
     mod wasip1;
     pub(crate) use self::wasip1::*;
+}
+
+#[cfg(target_env = "sgx")]
+cfg_os_poll! {
+    mod sgx;
+    pub(crate) use self::sgx::*;
 }
 
 cfg_not_os_poll! {

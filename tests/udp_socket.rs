@@ -1,3 +1,4 @@
+#![cfg(not(target_env = "sgx"))] // no UDP support in SGX.
 #![cfg(all(feature = "os-poll", feature = "net", not(miri)))] // Miri doesn't support UDP sockets.
 
 use log::{debug, info};

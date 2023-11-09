@@ -5,6 +5,8 @@ use std::os::fd::AsRawFd;
 // can use `std::os::fd` and be merged with the above.
 #[cfg(target_os = "hermit")]
 use std::os::hermit::io::AsRawFd;
+#[cfg(target_env = "sgx")]
+use std::os::fortanix_sgx::io::AsRawFd;
 #[cfg(windows)]
 use std::os::windows::io::AsRawSocket;
 #[cfg(debug_assertions)]
@@ -77,6 +79,7 @@ impl<T> IoSource<T> {
     /// [`deregister`] it.
     ///
     /// [`deregister`]: Registry::deregister
+    #[cfg(not(target_env = "sgx"))]
     pub fn into_inner(self) -> T {
         self.inner
     }
@@ -107,7 +110,8 @@ impl<T> DerefMut for IoSource<T> {
 #[cfg(any(
     unix,
     target_os = "hermit",
-    all(target_os = "wasi", not(target_env = "p1"))
+    all(target_os = "wasi", not(target_env = "p1")),
+    target_env = "sgx"
 ))]
 impl<T> event::Source for IoSource<T>
 where

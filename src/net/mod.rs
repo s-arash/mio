@@ -28,9 +28,9 @@
 mod tcp;
 pub use self::tcp::{TcpListener, TcpStream};
 
-#[cfg(not(all(target_os = "wasi", target_env = "p1")))]
+#[cfg(not(any(all(target_os = "wasi", target_env = "p1"), target_env = "sgx")))]
 mod udp;
-#[cfg(not(all(target_os = "wasi", target_env = "p1")))]
+#[cfg(not(any(all(target_os = "wasi", target_env = "p1"), target_env = "sgx")))]
 pub use self::udp::UdpSocket;
 
 #[cfg(unix)]

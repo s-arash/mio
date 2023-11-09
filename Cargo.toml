@@ -66,6 +66,13 @@ features = [
 [target.'cfg(target_os = "wasi")'.dependencies]
 wasi = "0.11.0"
 
+[target.x86_64-fortanix-unknown-sgx.dependencies]
+async-usercalls = "0.5"
+crossbeam-channel = "0.5"
+
+[patch.crates-io]
+async-usercalls = { git = "https://github.com/fortanix/rust-sgx.git", branch = "master" }
+
 [dev-dependencies]
 env_logger = { version = "0.11", default-features = false }
 rand = "0.9"
@@ -103,6 +110,10 @@ required-features = ["os-poll", "net"]
 [[example]]
 name = "udp_server"
 required-features = ["os-poll", "net"]
+
+# set number of threads so tests can run properly
+[package.metadata.fortanix-sgx]
+threads = 100
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(mio_unsupported_force_poll_poll)', 'cfg(mio_unsupported_force_waker_pipe)'] }

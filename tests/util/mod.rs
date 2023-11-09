@@ -2,23 +2,23 @@
 #![allow(dead_code, unused_macros)]
 #![cfg(all(feature = "os-poll", feature = "net"))]
 
-#[cfg(not(target_os = "wasi"))]
+#[cfg(not(any(target_os = "wasi", target_env = "sgx")))]
 use std::mem::size_of;
 use std::net::SocketAddr;
 use std::ops::BitOr;
 #[cfg(any(unix, target_os = "wasi"))]
 use std::os::fd::AsRawFd;
-#[cfg(not(target_os = "wasi"))]
+#[cfg(not(any(target_os = "wasi", target_env = "sgx")))]
 use std::path::PathBuf;
 use std::sync::Once;
 use std::time::Duration;
-#[cfg(not(target_os = "wasi"))]
+#[cfg(not(any(target_os = "wasi", target_env = "sgx")))]
 use std::{env, fs};
 use std::{fmt, io};
 
 use log::{error, warn};
 use mio::event::Event;
-#[cfg(not(target_os = "wasi"))]
+#[cfg(not(any(target_os = "wasi", target_env = "sgx")))]
 use mio::net::TcpStream;
 use mio::{Events, Interest, Poll, Token};
 
@@ -31,7 +31,7 @@ pub fn init() {
         // Each test is run in a sandbox on WASI (and `temp_dir`
         // doesn't work as of this writing, anyway), so no need to
         // clean up here.
-        #[cfg(not(target_os = "wasi"))]
+        #[cfg(not(any(target_os = "wasi", target_env = "sgx")))]
         {
             // Remove all temporary files from previous test runs.
             let dir = temp_dir();
@@ -223,6 +223,11 @@ pub fn assert_socket_non_blocking<S>(_: &S) {
     // No way to get this information...
 }
 
+#[cfg(target_env = "sgx")]
+pub fn assert_socket_non_blocking<S>(_: &S) {
+    // Does not apply to SGX async model
+}
+
 /// Assert that `CLOEXEC` is set on `socket`.
 #[cfg(any(all(unix, not(target_os = "emscripten")), target_os = "wasi"))]
 pub fn assert_socket_close_on_exec<S>(socket: &S)
@@ -250,6 +255,11 @@ pub fn assert_socket_close_on_exec<S>(_: &S) {}
 #[cfg(windows)]
 pub fn assert_socket_close_on_exec<S>(_: &S) {
     // Windows doesn't have this concept.
+}
+
+#[cfg(target_env = "sgx")]
+pub fn assert_socket_close_on_exec<S>(_: &S) {
+    // Does not apply to SGX async model
 }
 
 /// Bind to any port on localhost.
@@ -324,7 +334,7 @@ pub fn set_linger_zero(socket: &TcpStream) {
 }
 
 /// Returns a path to a temporary file using `name` as filename.
-#[cfg(not(target_os = "wasi"))]
+#[cfg(not(any(target_os = "wasi", target_env = "sgx")))]
 pub fn temp_file(name: &'static str) -> PathBuf {
     let mut path = temp_dir();
     path.push(name);
@@ -332,7 +342,7 @@ pub fn temp_file(name: &'static str) -> PathBuf {
 }
 
 /// Returns the temporary directory for Mio test files.
-#[cfg(not(target_os = "wasi"))]
+#[cfg(not(any(target_os = "wasi", target_env = "sgx")))]
 fn temp_dir() -> PathBuf {
     let mut path = env::temp_dir();
     path.push("mio_tests");

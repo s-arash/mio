@@ -13,17 +13,16 @@ use mio::{Interest, Token};
 
 #[macro_use]
 mod util;
-#[cfg(not(any(target_os = "windows", target_os = "wasi")))]
+#[cfg(not(any(target_os = "windows", target_os = "wasi", target_env = "sgx")))]
 use util::init;
 use util::{
     any_local_address, any_local_ipv6_address, assert_send, assert_socket_close_on_exec,
     assert_socket_non_blocking, assert_sync, assert_would_block, expect_events, expect_no_events,
     init_with_poll, ExpectEvent, Readiness,
 };
-
 // WASI does not yet support `SO_LINGER` (see
-// https://github.com/WebAssembly/WASI/issues/709).
-#[cfg(not(target_os = "wasi"))]
+// https://github.com/WebAssembly/WASI/issues/709). SGX has no `TcpSocket`.
+#[cfg(not(any(target_os = "wasi", target_env = "sgx")))]
 use util::set_linger_zero;
 
 const DATA1: &[u8] = b"Hello world!";
@@ -109,7 +108,7 @@ where
     );
 
     let mut buf = [0; 16];
-    #[cfg(not(target_os = "wasi"))] // WASI does not yet support peeking
+    #[cfg(not(any(target_os = "wasi", target_env = "sgx")))] // WASI does not yet support peeking; peek always returns Ok(0) in SGX.
     assert_would_block(stream.peek(&mut buf));
     assert_would_block(stream.read(&mut buf));
 
@@ -128,7 +127,7 @@ where
         vec![ExpectEvent::new(ID1, Interest::READABLE)],
     );
 
-    #[cfg(not(target_os = "wasi"))] // WASI does not yet support peeking
+    #[cfg(not(any(target_os = "wasi", target_env = "sgx")))] // WASI does not yet support peeking; peek always returns Ok(0) in SGX.
     expect_read!(stream.peek(&mut buf), DATA1);
     expect_read!(stream.read(&mut buf), DATA1);
 
@@ -172,6 +171,10 @@ where
 #[cfg_attr(
     target_os = "emscripten",
     ignore = "Emscripten does not support blocking accept"
+)]
+#[cfg_attr(
+    target_env = "sgx",
+    ignore = "set_ttl() is ineffective on SGX",
 )]
 fn set_get_ttl() {
     let (mut poll, mut events) = init_with_poll();
@@ -250,6 +253,10 @@ fn get_ttl_without_previous_set() {
 #[cfg_attr(
     target_os = "emscripten",
     ignore = "Emscripten does not support blocking accept"
+)]
+#[cfg_attr(
+    target_env = "sgx",
+    ignore = "set_nodelay() is ineffective on SGX",
 )]
 fn set_get_nodelay() {
     let (mut poll, mut events) = init_with_poll();
@@ -430,6 +437,10 @@ fn shutdown_write() {
     target_os = "emscripten",
     ignore = "Emscripten does not support blocking accept"
 )]
+#[cfg_attr(
+    target_env = "sgx",
+    ignore = "shutdown is ineffective on SGX",
+)]
 fn shutdown_both() {
     let (mut poll, mut events) = init_with_poll();
 
@@ -475,6 +486,7 @@ fn shutdown_both() {
         expect_read!(stream.read(&mut buf), &[]);
     }
 
+    #[cfg_attr(not(any(unix, windows)), allow(unused_variables))]
     let err = stream.write(DATA2).unwrap_err();
     #[cfg(not(windows))]
     assert_eq!(err.kind(), io::ErrorKind::BrokenPipe);
@@ -619,7 +631,8 @@ fn no_events_after_deregister() {
 
     // Also, write should work
     let mut buf = [0; 16];
-    #[cfg(not(target_os = "wasi"))] // WASI does not yet support peeking
+    // WASI does not yet support peeking; peek always returns Ok(0) in SGX.
+    #[cfg(not(any(target_os = "wasi", target_env = "sgx")))]
     {
         assert_would_block(stream.peek(&mut buf));
     }
@@ -638,6 +651,10 @@ fn no_events_after_deregister() {
 #[cfg_attr(
     target_os = "wasi",
     ignore = "WASI does not yet support multithreading"
+)]
+#[cfg_attr(
+    target_env = "sgx",
+    ignore = "shutdown is ineffective on SGX",
 )]
 #[cfg_attr(
     windows,
@@ -704,6 +721,10 @@ fn tcp_shutdown_client_read_close_event() {
     target_os = "emscripten",
     ignore = "Emscripten does not support blocking accept"
 )]
+#[cfg_attr(
+    target_env = "sgx",
+    ignore = "shutdown is ineffective on SGX",
+)]
 fn tcp_shutdown_client_write_close_event() {
     let (mut poll, mut events) = init_with_poll();
     let barrier = Arc::new(Barrier::new(2));
@@ -744,6 +765,7 @@ fn tcp_shutdown_client_write_close_event() {
     target_os = "emscripten",
     ignore = "Emscripten does not support blocking accept"
 )]
+#[cfg_attr(target_env = "sgx", ignore = "shutdown is ineffective on SGX")]
 fn tcp_shutdown_server_write_close_event() {
     let (mut poll, mut events) = init_with_poll();
     let barrier = Arc::new(Barrier::new(2));
@@ -841,6 +863,10 @@ fn tcp_reset_close_event() {
 #[cfg_attr(
     target_os = "emscripten",
     ignore = "Emscripten does not support blocking accept"
+)]
+#[cfg_attr(
+    target_env = "sgx",
+    ignore = "shutdown is ineffective on SGX",
 )]
 fn tcp_shutdown_client_both_close_event() {
     let (mut poll, mut events) = init_with_poll();
@@ -947,6 +973,7 @@ fn start_listener(
     ignore = "WASI does not yet support `POLLHUP` or `POLLRDHUP`"
 )]
 #[cfg_attr(miri, ignore = "Miri doesn't support lingering")]
+#[cfg(not(target_env = "sgx"))] // no TcpSocket in SGX
 #[test]
 fn hup_event_on_disconnect() {
     use mio::net::TcpListener;

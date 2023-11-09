@@ -1,5 +1,8 @@
 use std::fmt;
 use std::io::{self, IoSlice, IoSliceMut, Read, Write};
+#[cfg(target_env = "sgx")]
+use crate::sys::tcp::net::{self, Shutdown, SocketAddr};
+#[cfg(not(target_env = "sgx"))]
 use std::net::{self, Shutdown, SocketAddr};
 #[cfg(any(unix, target_os = "wasi"))]
 use std::os::fd::{AsFd, AsRawFd, BorrowedFd, FromRawFd, IntoRawFd, OwnedFd, RawFd};
@@ -13,9 +16,11 @@ use std::os::windows::io::{
 };
 
 use crate::io_source::IoSource;
-#[cfg(not(all(target_os = "wasi", target_env = "p1")))]
+#[cfg(not(any(all(target_os = "wasi", target_env = "p1"), target_env = "sgx")))]
 use crate::sys::tcp::{connect, new_for_addr};
 use crate::{event, Interest, Registry, Token};
+#[cfg(target_env = "sgx")]
+use crate::sys;
 
 /// A non-blocking TCP stream between a local socket and a remote socket.
 ///
@@ -54,6 +59,13 @@ pub struct TcpStream {
 }
 
 impl TcpStream {
+    #[cfg(target_env = "sgx")]
+    pub(crate) fn internal_new(stream: sys::tcp::TcpStream) -> TcpStream {
+        TcpStream {
+            inner: IoSource::new(stream),
+        }
+    }
+
     /// Create a new TCP stream and issue a non-blocking connect to the
     /// specified address.
     ///
@@ -89,13 +101,29 @@ impl TcpStream {
     /// [write interest]: Interest::WRITABLE
     #[cfg(not(all(target_os = "wasi", target_env = "p1")))]
     pub fn connect(addr: SocketAddr) -> io::Result<TcpStream> {
-        let socket = new_for_addr(addr)?;
-        #[cfg(any(unix, target_os = "hermit", target_os = "wasi"))]
-        let stream = unsafe { TcpStream::from_raw_fd(socket) };
-        #[cfg(windows)]
-        let stream = unsafe { TcpStream::from_raw_socket(socket as _) };
-        connect(&stream.inner, addr)?;
-        Ok(stream)
+        #[cfg(not(target_env = "sgx"))] {
+            let socket = new_for_addr(addr)?;
+            #[cfg(any(unix, target_os = "hermit", target_os = "wasi"))]
+            let stream = unsafe { TcpStream::from_raw_fd(socket) };
+            #[cfg(windows)]
+            let stream = unsafe { TcpStream::from_raw_socket(socket as _) };
+            connect(&stream.inner, addr)?;
+            Ok(stream)
+        }
+
+        #[cfg(target_env = "sgx")] {
+            sys::tcp::connect(addr).map(TcpStream::internal_new)
+        }
+    }
+
+    /// Create a new TCP stream and issue a non-blocking connect to the
+    /// specified address.
+    ///
+    /// Only available on SGX, where name resolution is done outside the
+    /// enclave and the address is passed through as a string.
+    #[cfg(target_env = "sgx")]
+    pub fn connect_str(addr: &str) -> io::Result<TcpStream> {
+        sys::tcp::connect_str(addr).map(TcpStream::internal_new)
     }
 
     /// Creates a new `TcpStream` from a standard `net::TcpStream`.
@@ -110,7 +138,10 @@ impl TcpStream {
     /// The TCP stream here will not have `connect` called on it, so it
     /// should already be connected via some other means (be it manually, or
     /// the standard library).
-    pub fn from_std(stream: net::TcpStream) -> TcpStream {
+    pub fn from_std(stream: std::net::TcpStream) -> TcpStream {
+        #[cfg(target_env = "sgx")]
+        let stream: sys::tcp::TcpStream = stream.into();
+
         TcpStream {
             inner: IoSource::new(stream),
         }
