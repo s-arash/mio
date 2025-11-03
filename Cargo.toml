@@ -67,11 +67,8 @@ features = [
 wasi = "0.11.0"
 
 [target.x86_64-fortanix-unknown-sgx.dependencies]
-async-usercalls = "0.5"
+async-usercalls = "0.6"
 crossbeam-channel = "0.5"
-
-[patch.crates-io]
-async-usercalls = { git = "https://github.com/fortanix/rust-sgx.git", branch = "master" }
 
 [dev-dependencies]
 env_logger = { version = "0.11", default-features = false }
