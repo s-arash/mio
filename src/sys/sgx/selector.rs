@@ -10,6 +10,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use crate::{Interest, Token};
+
 pub struct Selector {
     #[cfg(debug_assertions)]
     id: usize,
@@ -86,8 +88,6 @@ impl Selector {
 }
 
 cfg_io_source! {
-    use crate::{Interest, Token};
-
     impl Selector {
         pub fn register(&self, _: RawFd, _: Token, _: Interest) -> io::Result<()> {
             unimplemented!();
@@ -121,6 +121,7 @@ impl AsRawFd for Selector {
 pub(crate) struct Provider(Arc<SelectorSharedInner>);
 
 impl Provider {
+    #[cfg_attr(not(feature = "net"), allow(dead_code))] // only used by the TCP types
     pub fn new(selector: &Selector) -> Self {
         Self(selector.shared_inner.clone())
     }
@@ -157,6 +158,7 @@ impl Registration {
         Provider(self.shared_inner.clone())
     }
 
+    #[cfg_attr(not(feature = "net"), allow(dead_code))] // only used by the TCP types
     pub fn change_details(&mut self, token: Token, interest: Interest) -> bool {
         if self.token == token && self.interest == interest {
             return false;
@@ -195,6 +197,7 @@ impl RegistrationId {
     }
 }
 
+#[cfg_attr(not(feature = "net"), allow(dead_code))] // only used by the TCP types
 #[derive(Clone, Debug)]
 pub(crate) enum EventKind {
     Readable,

@@ -493,6 +493,9 @@ impl From<OwnedSocket> for TcpStream {
     }
 }
 
+// The SGX socket types are not backed by a file descriptor that can be
+// handed back to the standard library.
+#[cfg(not(target_env = "sgx"))]
 impl From<TcpStream> for net::TcpStream {
     fn from(stream: TcpStream) -> Self {
         // Safety: This is safe since we are extracting the raw fd from a well-constructed
